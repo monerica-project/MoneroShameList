@@ -29,6 +29,21 @@ public class SubmitModel(AppDbContext db) : PageModel
         if (!TryValidateModel(Input, nameof(Input)))
             return Page();
 
+        // Hidden trap field: people never fill it, form-filling scripts usually do.
+        if (!string.IsNullOrEmpty(Request.Form["fax_number"]))
+        {
+            TempData["Submitted"] = true;
+            return RedirectToPage();
+        }
+
+        // Flood brakes: a few submissions an hour, and a ceiling on the review queue.
+        if (!FloodBrake.TakeSubmissionSlot()
+            || await db.Submissions.CountAsync(s => s.Status == SubmissionStatus.Pending) >= FloodBrake.MaxPendingSubmissions)
+        {
+            ModelState.AddModelError(string.Empty, "A lot of submissions are arriving right now. Please try again in an hour.");
+            return Page();
+        }
+
         var nameNorm = Input.Name.ToLower();
         var websiteNorm = Input.Website.ToLower().TrimEnd('/');
 

@@ -16,11 +16,22 @@ public class LoginModel(IConfiguration config) : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
-        var adminUser = config["Admin:Username"] ?? "admin";
-        var adminPass = config["Admin:Password"] ?? "changeme";
-
-        if (Username != adminUser || Password != adminPass)
+        // Too many wrong attempts lately: stop checking for a while.
+        if (FloodBrake.SignInPaused())
         {
+            Error = "Too many failed sign-in attempts. Please wait 10 minutes and try again.";
+            return Page();
+        }
+
+        // No built-in default login: if the settings are missing, nobody can sign in.
+        var adminUser = config["Admin:Username"];
+        var adminPass = config["Admin:Password"];
+
+        var nameOk = FloodBrake.Matches(adminUser, Username);
+        var passOk = FloodBrake.Matches(adminPass, Password);
+        if (!nameOk || !passOk)
+        {
+            FloodBrake.NoteFailedSignIn();
             Error = "Invalid credentials.";
             return Page();
         }

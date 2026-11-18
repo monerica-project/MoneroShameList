@@ -85,7 +85,7 @@ else
                                 <input type="hidden" name="id" value="@e.Id" />
                                 <button type="submit" class="btn btn-ghost btn-sm">@(e.IsActive ? "Hide" : "Show")</button>
                             </form>
-                            <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete @e.Name?')">
+                            <form method="post" asp-page-handler="Delete" onsubmit="return confirm('Delete this listing?')">
                                 <input type="hidden" name="id" value="@e.Id" />
                                 <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                             </form>
