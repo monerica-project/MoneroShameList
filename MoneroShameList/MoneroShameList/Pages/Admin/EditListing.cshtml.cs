@@ -160,6 +160,7 @@ public class EntryInput
     public string Name { get; set; } = "";
 
     [Required, MaxLength(500), Url]
+    [StrictUrl(ErrorMessage = "Please enter a valid URL starting with https:// or http://.")]
     public string Website { get; set; } = "";
 
     [Required, MaxLength(1000)]
@@ -169,9 +170,11 @@ public class EntryInput
     public string WhyShamed { get; set; } = "";
 
     [MaxLength(500), Url]
+    [StrictUrl(ErrorMessage = "Please enter a valid URL starting with https:// or http://.")]
     public string? ContactUrl { get; set; }
 
     [MaxLength(500), Url]
+    [StrictUrl(ErrorMessage = "Please enter a valid URL starting with https:// or http://.")]
     public string? MoneroAlternativeUrl { get; set; }
 
     public string? AdminComment { get; set; }

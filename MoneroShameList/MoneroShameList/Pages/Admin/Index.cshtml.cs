@@ -75,117 +75,55 @@ public class AdminIndexModel(AppDbContext db) : PageModel
         var submission = await db.Submissions.FindAsync(id);
         if (submission == null) return NotFound();
 
-        submission.Status = SubmissionStatus.Approved;
+        // Only a Pending submission can be approved; a repeated click changes nothing.
+        var outcome = await SubmissionApproval.ApprovePendingAsync(db, submission);
+        TempData["Message"] = outcome == SubmissionApproval.Outcome.WrongStatus
+            ? $"'{submission.Name}' is no longer pending, so nothing was changed."
+            : $"'{submission.Name}' approved and added to the list.";
 
-        var baseSlug = SlugHelper.Generate(submission.Name);
-        var slug = baseSlug;
-        var i = 2;
-        while (await db.ShameEntries.AnyAsync(e => e.Slug == slug))
-            slug = $"{baseSlug}-{i++}";
-
-        db.ShameEntries.Add(new ShameEntry
-        {
-            Name = submission.Name,
-            Website = submission.Website,
-            Description = submission.Description,
-            WhyShamed = submission.WhyShamed,
-            ContactUrl = submission.ContactUrl,
-            MoneroAlternativeUrl = submission.MoneroAlternativeUrl,
-            Category = submission.Category,
-            Slug = slug,
-            DateAdded = DateTime.UtcNow,
-            IsActive = true
-        });
-
-        await db.SaveChangesAsync();
-        TempData["Message"] = $"'{submission.Name}' approved and added to the list.";
-
-        var returnStatus = submission.Category switch
-        {
-            ShameCategory.Converted => "converted",
-            ShameCategory.MixedSupport => "mixed",
-            _ => "pending"
-        };
-        return RedirectToPage(new { status = returnStatus });
+        return RedirectToPage(new { status = ReturnStatus(submission) });
     }
-public async Task<IActionResult> OnPostRejectAsync(int id)
-{
-    var submission = await db.Submissions.FindAsync(id);
-    if (submission == null) return NotFound();
 
-    submission.Status = SubmissionStatus.Rejected;
-
-    // Hide any ShameEntry that was created from this submission
-    var nameNorm = submission.Name.ToLower();
-    var websiteNorm = submission.Website.ToLower().TrimEnd('/');
-
-    var matchingEntries = await db.ShameEntries
-        .Where(e => e.Name.ToLower() == nameNorm
-                 || e.Website.ToLower().TrimEnd('/') == websiteNorm)
-        .ToListAsync();
-
-    foreach (var entry in matchingEntries)
+    public async Task<IActionResult> OnPostRejectAsync(int id)
     {
-        entry.IsActive = false;
+        var submission = await db.Submissions.FindAsync(id);
+        if (submission == null) return NotFound();
+
+        // Rejecting only changes the submission. It never hides a list entry: a submission has no
+        // stored link to an entry, and matching by name could hide a real, unrelated entry.
+        if (SubmissionApproval.RejectPending(submission))
+        {
+            await db.SaveChangesAsync();
+            TempData["Message"] = $"'{submission.Name}' rejected. List entries are not changed from here; use the Listings page to hide one.";
+        }
+        else
+        {
+            TempData["Message"] = $"'{submission.Name}' is no longer pending, so nothing was changed.";
+        }
+
+        return RedirectToPage(new { status = ReturnStatus(submission) });
     }
 
-    await db.SaveChangesAsync();
-    TempData["Message"] = matchingEntries.Count > 0
-        ? $"'{submission.Name}' rejected and hidden from the public list."
-        : $"'{submission.Name}' rejected.";
+    public async Task<IActionResult> OnPostReApproveAsync(int id)
+    {
+        var submission = await db.Submissions.FindAsync(id);
+        if (submission == null) return NotFound();
 
-    var returnStatus = submission.Category switch
+        var outcome = await SubmissionApproval.ReApproveRejectedAsync(db, submission);
+        TempData["Message"] = outcome switch
+        {
+            SubmissionApproval.Outcome.Created => $"'{submission.Name}' approved and added to the list.",
+            SubmissionApproval.Outcome.AlreadyListed =>
+                $"'{submission.Name}' approved. A listing with the same name or website already exists and was left unchanged; check it on the Listings page.",
+            _ => $"'{submission.Name}' is not rejected, so nothing was changed.",
+        };
+        return RedirectToPage(new { status = "rejected" });
+    }
+
+    private static string ReturnStatus(Submission submission) => submission.Category switch
     {
         ShameCategory.Converted => "converted",
         ShameCategory.MixedSupport => "mixed",
         _ => "pending"
     };
-    return RedirectToPage(new { status = returnStatus });
-}
-
-public async Task<IActionResult> OnPostReApproveAsync(int id)
-{
-    var submission = await db.Submissions.FindAsync(id);
-    if (submission == null) return NotFound();
-
-    submission.Status = SubmissionStatus.Approved;
-
-    var nameNorm = submission.Name.ToLower();
-    var websiteNorm = submission.Website.ToLower().TrimEnd('/');
-
-    var existingEntry = await db.ShameEntries.FirstOrDefaultAsync(e =>
-        e.Name.ToLower() == nameNorm ||
-        e.Website.ToLower().TrimEnd('/') == websiteNorm);
-
-    if (existingEntry != null)
-    {
-        existingEntry.IsActive = true;
-    }
-    else
-    {
-        var baseSlug = SlugHelper.Generate(submission.Name);
-        var slug = baseSlug;
-        var i = 2;
-        while (await db.ShameEntries.AnyAsync(e => e.Slug == slug))
-            slug = $"{baseSlug}-{i++}";
-
-        db.ShameEntries.Add(new ShameEntry
-        {
-            Name = submission.Name,
-            Website = submission.Website,
-            Description = submission.Description,
-            WhyShamed = submission.WhyShamed,
-            ContactUrl = submission.ContactUrl,
-            MoneroAlternativeUrl = submission.MoneroAlternativeUrl,
-            Category = submission.Category,
-            Slug = slug,
-            DateAdded = DateTime.UtcNow,
-            IsActive = true
-        });
-    }
-
-    await db.SaveChangesAsync();
-    TempData["Message"] = $"'{submission.Name}' approved.";
-    return RedirectToPage(new { status = "rejected" });
-}
 }

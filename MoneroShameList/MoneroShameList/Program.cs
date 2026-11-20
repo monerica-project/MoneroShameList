@@ -1,4 +1,6 @@
+using System.Net;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using MoneroShameList.Data;
@@ -23,6 +25,19 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddAuthorization();
 
+// The site runs behind the host nginx on the same machine (Kestrel on 127.0.0.1). Trust its
+// X-Forwarded-Proto / X-Forwarded-For, and only from loopback, so the app knows when a visitor
+// came over https: the admin cookie is then marked Secure there (the default SameAsRequest
+// policy) and HSTS is sent. Onion visitors arrive over http and keep working as before.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(IPAddress.Loopback);
+    options.KnownProxies.Add(IPAddress.IPv6Loopback);
+});
+
 var keysPath = builder.Environment.IsDevelopment()
     ? Path.Combine(builder.Environment.ContentRootPath, "dataprotection-keys")
     : "/var/www/moneroshamelist/dataprotection-keys";
@@ -34,6 +49,9 @@ builder.Services.AddDataProtection()
     .SetApplicationName("MoneroShameList");
 
 var app = builder.Build();
+
+// First, so everything after it (HSTS, cookies, redirects) sees the visitor's real scheme.
+app.UseForwardedHeaders();
 
 // -- Migrate-only mode --------------------------------------------------------
 if (args.Contains("--migrate-only"))

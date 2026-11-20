@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="MoneroShameList.Data/MoneroShameList.Data.csproj" />
+  <Project Path="MoneroShameList.Tests/MoneroShameList.Tests.csproj" />
   <Project Path="MoneroShameList/MoneroShameList.csproj" />
 </Solution>

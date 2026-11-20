@@ -54,62 +54,40 @@ public class EditSubmissionModel(AppDbContext db) : PageModel
         s.AdminNote = string.IsNullOrWhiteSpace(Input.AdminNote) ? null : Input.AdminNote.Trim();
         s.SubmitterEmail = string.IsNullOrWhiteSpace(Input.SubmitterEmail) ? null : Input.SubmitterEmail.Trim();
         s.Category = Input.Category;
-        s.Status = Enum.Parse<SubmissionStatus>(Input.Status);
+        var oldStatus = s.Status;
+        var newStatus = Enum.Parse<SubmissionStatus>(Input.Status);
 
-        // Keep the linked ShameEntry consistent with the submission's status.
-        var entry = await db.ShameEntries.FirstOrDefaultAsync(e =>
-            e.Name.ToLower() == s.Name.ToLower() ||
-            e.Website.ToLower().TrimEnd('/') == s.Website.ToLower().TrimEnd('/'));
-
-        if (s.Status == SubmissionStatus.Approved)
+        // A submission has no stored link to a list entry, so editing it never changes or hides
+        // an existing entry (matching by name or website could hit a real, unrelated entry).
+        // The one exception is the moment of approval, which creates a new entry from this
+        // submission exactly like the Approve buttons on the admin list.
+        SubmissionApproval.Outcome? outcome = null;
+        if (newStatus == SubmissionStatus.Approved && oldStatus == SubmissionStatus.Pending)
         {
-            if (entry != null)
-            {
-                // Sync content AND make sure it's visible.
-                entry.Name = s.Name;
-                entry.Website = s.Website;
-                entry.Description = s.Description;
-                entry.WhyShamed = s.WhyShamed;
-                entry.ContactUrl = s.ContactUrl;
-                entry.MoneroAlternativeUrl = s.MoneroAlternativeUrl;
-                entry.Category = s.Category;
-                entry.IsActive = true;
-            }
-            else
-            {
-                // No matching entry — create one (covers Pending → Approved via this page).
-                var baseSlug = SlugHelper.Generate(s.Name);
-                var slug = baseSlug;
-                var i = 2;
-                while (await db.ShameEntries.AnyAsync(e => e.Slug == slug))
-                    slug = $"{baseSlug}-{i++}";
-
-                db.ShameEntries.Add(new ShameEntry
-                {
-                    Name = s.Name,
-                    Website = s.Website,
-                    Description = s.Description,
-                    WhyShamed = s.WhyShamed,
-                    ContactUrl = s.ContactUrl,
-                    MoneroAlternativeUrl = s.MoneroAlternativeUrl,
-                    Category = s.Category,
-                    Slug = slug,
-                    DateAdded = DateTime.UtcNow,
-                    IsActive = true
-                });
-            }
+            outcome = await SubmissionApproval.ApprovePendingAsync(db, s);
+        }
+        else if (newStatus == SubmissionStatus.Approved && oldStatus == SubmissionStatus.Rejected)
+        {
+            outcome = await SubmissionApproval.ReApproveRejectedAsync(db, s);
         }
         else
         {
-            // Rejected or Pending → hide from the public list.
-            if (entry != null)
-            {
-                entry.IsActive = false;
-            }
+            s.Status = newStatus;
         }
 
+        // Saves the edited fields (approval above may already have saved them; this is then a no-op).
         await db.SaveChangesAsync();
-        TempData["Message"] = $"'{s.Name}' updated.";
+
+        TempData["Message"] = outcome switch
+        {
+            SubmissionApproval.Outcome.Created => $"'{s.Name}' approved and added to the list.",
+            SubmissionApproval.Outcome.AlreadyListed =>
+                $"'{s.Name}' approved. A listing with the same name or website already exists and was left unchanged; check it on the Listings page.",
+            SubmissionApproval.Outcome.WrongStatus => $"'{s.Name}' changed status in the meantime; its status was not changed.",
+            _ => oldStatus == SubmissionStatus.Approved
+                ? $"'{s.Name}' updated. List entries are not changed from here; edit the listing on the Listings page if needed."
+                : $"'{s.Name}' updated.",
+        };
         return RedirectToPage("/Admin/Index", new { status = Input.Status.ToLower() });
     }
 }
@@ -125,6 +103,7 @@ public class SubmissionInput
     public string Name { get; set; } = "";
 
     [Required, MaxLength(500)]
+    [StrictUrl(ErrorMessage = "Please enter a valid URL starting with https:// or http://.")]
     public string Website { get; set; } = "";
 
     [Required, MaxLength(1000)]
@@ -134,9 +113,11 @@ public class SubmissionInput
     public string WhyShamed { get; set; } = "";
 
     [MaxLength(500)]
+    [StrictUrl(ErrorMessage = "Please enter a valid URL starting with https:// or http://.")]
     public string? ContactUrl { get; set; }
 
     [MaxLength(500)]
+    [StrictUrl(ErrorMessage = "Please enter a valid URL starting with https:// or http://.")]
     public string? MoneroAlternativeUrl { get; set; }
 
     public string? AdminNote { get; set; }
