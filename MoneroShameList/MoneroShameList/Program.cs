@@ -130,4 +130,33 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapRazorPages();
 
+// XML sitemap: the fixed public pages plus one URL per active company. Linked from /llms.txt.
+app.MapGet("/sitemap.xml", async (AppDbContext db, CancellationToken ct) =>
+{
+    const string origin = "https://moneroshamelist.com";
+    var sb = new System.Text.StringBuilder();
+    sb.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    sb.Append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+    void Add(string path, DateTime? lastMod = null)
+    {
+        sb.Append("  <url><loc>").Append(System.Security.SecurityElement.Escape(origin + path)).Append("</loc>");
+        if (lastMod is DateTime d) sb.Append("<lastmod>").Append(d.ToString("yyyy-MM-dd")).Append("</lastmod>");
+        sb.Append("</url>\n");
+    }
+
+    foreach (var path in new[] { "/", "/adoptionproof", "/adopt", "/submit", "/about", "/network", "/privacy" })
+        Add(path);
+
+    var companies = await db.ShameEntries
+        .Where(e => e.IsActive && e.Slug != "")
+        .OrderBy(e => e.Slug)
+        .Select(e => new { e.Slug, e.DateAdded })
+        .ToListAsync(ct);
+    foreach (var c in companies)
+        Add("/company/" + Uri.EscapeDataString(c.Slug), c.DateAdded);
+
+    sb.Append("</urlset>\n");
+    return Results.Content(sb.ToString(), "application/xml");
+});
+
 app.Run();

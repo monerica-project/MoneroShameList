@@ -1,0 +1,23 @@
+# The Monero Shame List
+
+> A public list of privacy-focused companies and projects that do not accept Monero (XMR), with the reasoning for each entry and guidance on how to start accepting it. Part of the Monerica Network.
+
+Each company has its own page at `/company/<name>`. A company is removed from the list once it accepts Monero.
+
+## Pages
+
+- [The list](https://moneroshamelist.com/): every listed company.
+- [Why accept Monero](https://moneroshamelist.com/adoptionproof): evidence that privacy-minded customers pay with Monero.
+- [How to accept Monero](https://moneroshamelist.com/adopt): practical steps for a business or project.
+- [About](https://moneroshamelist.com/about): what the list is and how entries are chosen.
+- [Submit a company](https://moneroshamelist.com/submit): suggest a privacy-focused company that does not accept Monero.
+
+## Related
+
+- [Monerica](https://monerica.com/): directory of businesses that do accept Monero.
+- [Monerica Network](https://moneroshamelist.com/network): the other independent Monero sites in the network.
+- [Source code](https://code.monerica.com/monerica-project/moneroshamelist): the site is open source.
+
+## Optional
+
+- [Sitemap](https://moneroshamelist.com/sitemap.xml): every public page and company page.
