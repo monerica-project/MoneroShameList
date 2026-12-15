@@ -8,7 +8,7 @@
     <meta name="description" content="A public list of privacy-focused companies that hypocritically refuse to accept Monero." />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(Context.Request.Path.StartsWithSegments("/Admin") ? "" : "with-rail")">
     <header>
         <div class="header-inner">
             <a href="/" class="site-logo">
@@ -33,9 +33,21 @@
         </div>
     </header>
 
-    <main>
-        @RenderBody()
-    </main>
+    @* Sponsors of Monerica sit in a labeled column on the right of every public page, so the
+       page's own content always comes first. On narrow screens the column drops below the
+       content. Admin pages never show it. *@
+    @{ bool showSponsors = !Context.Request.Path.StartsWithSegments("/Admin"); }
+    <div class="page-wrap @(showSponsors ? "has-rail" : "")">
+        <main>
+            @RenderBody()
+        </main>
+        @if (showSponsors)
+        {
+            <div class="rail">
+                @await Html.PartialAsync("_Sponsors")
+            </div>
+        }
+    </div>
 
     <footer>
         <div class="footer-inner">

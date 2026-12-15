@@ -9,6 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
 
+// Main sponsors of Monerica, shown in a labeled block (see Services/SponsorService.cs).
+builder.Services.AddHttpClient(MoneroShameList.Services.SponsorService.HttpClientName);
+builder.Services.AddSingleton<MoneroShameList.Services.SponsorService>();
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -158,5 +162,8 @@ app.MapGet("/sitemap.xml", async (AppDbContext db, CancellationToken ct) =>
     sb.Append("</urlset>\n");
     return Results.Content(sb.ToString(), "application/xml");
 });
+
+// Load the sponsor list once at startup so the first visitor does not wait for it.
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => app.Services.GetRequiredService<MoneroShameList.Services.SponsorService>().RefreshAsync()));
 
 app.Run();

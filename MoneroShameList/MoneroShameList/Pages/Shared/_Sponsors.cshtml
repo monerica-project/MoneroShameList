@@ -1,0 +1,30 @@
+@inject MoneroShameList.Services.SponsorService SponsorService
+@{
+    var sponsors = await SponsorService.GetMainAsync();
+}
+@if (sponsors.Count > 0)
+{
+    <aside class="backers" aria-label="Sponsors of Monerica">
+        <div class="backers-head">
+            <span class="backers-tag">Sponsors of Monerica</span>
+            <p class="backers-why">
+                These businesses sponsor <a href="https://monerica.com" target="_blank" rel="noopener">Monerica</a>, the Monero directory behind this site.
+                <strong>Their support is what makes the Shame List possible.</strong> They all accept Monero.
+            </p>
+        </div>
+        <div class="backer-grid">
+            @foreach (var s in sponsors)
+            {
+                <a class="backer-card" href="@s.Link" rel="sponsored noopener" target="_blank">
+                    <span class="backer-name">@s.Name</span>
+                    @if (s.ReviewRating is not null && s.ReviewCount > 0)
+                    {
+                        <span class="backer-rating">&#9733; @s.ReviewRating.Value.ToString("0.0") (@s.ReviewCount)</span>
+                    }
+                    <span class="backer-desc">@s.Description</span>
+                </a>
+            }
+        </div>
+        <p class="backers-foot">Paid placements on Monerica, shown here as thanks. Sponsoring does not affect who is on the list. <a href="https://app.monerica.com/sponsor-options" target="_blank" rel="noopener">Sponsor Monerica &rarr;</a></p>
+    </aside>
+}
