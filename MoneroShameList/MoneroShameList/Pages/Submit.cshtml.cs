@@ -26,8 +26,17 @@ public class SubmitModel(AppDbContext db) : PageModel
         Input.SubmitterEmail = string.IsNullOrWhiteSpace(Input.SubmitterEmail) ? null : Input.SubmitterEmail.Trim();
 
         ModelState.Clear();
-        if (!TryValidateModel(Input, nameof(Input)))
+        if (SubmissionSpamRules.NameLooksLikeCode(Input.Name))
+            ModelState.AddModelError("Input.Name", "Please enter the company name only.");
+        if (!TryValidateModel(Input, nameof(Input)) || !ModelState.IsValid)
             return Page();
+
+        // Scanner probes and businesses advertising themselves: drop without saying so.
+        if (SubmissionSpamRules.ShouldDropQuietly(Input.Name, Input.Website, Input.Description, Input.WhyShamed, Input.SubmitterEmail))
+        {
+            TempData["Submitted"] = true;
+            return RedirectToPage();
+        }
 
         // Hidden trap field: people never fill it, form-filling scripts usually do.
         if (!string.IsNullOrEmpty(Request.Form["fax_number"]))
@@ -141,6 +150,9 @@ public class StrictUrlAttribute : ValidationAttribute
 
         // TLD must be at least 2 chars
         if (parts.Last().Length < 2) return false;
+
+        // No IP addresses, unusual ports, or test/loopback domains (scanner probes used all three).
+        if (!SubmissionSpamRules.IsAcceptableHost(uri)) return false;
 
         return true;
     }

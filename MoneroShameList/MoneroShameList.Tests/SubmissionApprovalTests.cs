@@ -99,8 +99,8 @@ public class SubmissionApprovalTests
     }
 
     [Theory]
-    [InlineData("https://acme.example", true)]
-    [InlineData("http://acme.example/path", true)]
+    [InlineData("https://acme-shop.com", true)]
+    [InlineData("http://acme-shop.com/path", true)]
     [InlineData("javascript:alert(1)", false)]
     [InlineData("https://localhost", false)]
     [InlineData("", true)] // optional fields; [Required] handles empty where needed
